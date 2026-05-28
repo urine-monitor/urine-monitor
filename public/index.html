@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urine Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#1e293b;min-height:100vh}
+.topbar{background:#1e40af;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.topbar h1{font-size:18px;font-weight:600}
+.topbar p{font-size:12px;opacity:.8;margin-top:2px}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;background:rgba(255,255,255,.15);padding:4px 10px;border-radius:99px}
+.dot{width:7px;height:7px;border-radius:50%;background:#4ade80;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.main{max-width:960px;margin:0 auto;padding:16px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.scard{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.scard .label{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.scard .val{font-size:24px;font-weight:700;color:#1e293b}
+.scard .sub{font-size:11px;color:#94a3b8;margin-top:2px}
+.section-title{font-size:13px;font-weight:600;color:#64748b;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:16px}
+.bed{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent;transition:.15s}
+.bed:hover{border-color:#93c5fd}
+.bed.danger{border-color:#fca5a5}
+.bed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bed-id{font-size:13px;font-weight:700;color:#1e293b}
+.badge{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:600}
+.n{background:#dcfce7;color:#166534}
+.w{background:#fef9c3;color:#854d0e}
+.d{background:#fee2e2;color:#991b1b}
+.idle{background:#f1f5f9;color:#64748b}
+.patient{font-size:12px;color:#475569;margin-bottom:8px;line-height:1.4}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.met{background:#f8fafc;border-radius:8px;padding:6px 8px}
+.met .ml{font-size:10px;color:#94a3b8}
+.met .mv{font-size:15px;font-weight:700;color:#1e293b}
+.swatch-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.sw{width:14px;height:14px;border-radius:50%;border:1px solid #e2e8f0}
+.swatch-row span{font-size:11px;color:#64748b}
+.bed-time{font-size:10px;color:#94a3b8}
+.see-btn{width:100%;margin-top:8px;padding:6px;border:1px solid #e2e8f0;border-radius:8px;background:none;font-size:11px;color:#64748b;cursor:pointer}
+.see-btn:hover{background:#f8fafc}
+.empty-bed{text-align:center;padding:12px 0;color:#94a3b8;font-size:12px}
+
+/* DETAIL */
+.detail{display:none;background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
+.detail.show{display:block}
+.detail-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.back-btn{display:flex;align-items:center;gap:5px;font-size:13px;color:#64748b;cursor:pointer;border:none;background:none;padding:0}
+.back-btn:hover{color:#1e293b}
+.detail-title{font-size:16px;font-weight:700;color:#1e293b;text-align:right}
+.detail-sub{font-size:12px;color:#64748b;text-align:right}
+.dmets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.dm{background:#f8fafc;border-radius:10px;padding:12px}
+.dm .dl{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.dm .dv{font-size:22px;font-weight:700;color:#1e293b}
+.dm .du{font-size:11px;color:#94a3b8}
+.chart-wrap{position:relative;width:100%;height:160px;margin-bottom:14px}
+.evt-title{font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px}
+.evt-list{display:flex;flex-direction:column;gap:6px}
+.evt{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;background:#f8fafc;border-radius:10px;padding:10px}
+.evt-n{font-size:11px;color:#94a3b8;text-align:center}
+.evt-info .ei-main{font-size:13px;color:#1e293b;display:flex;align-items:center;gap:6px}
+.evt-info .ei-sub{font-size:11px;color:#94a3b8;margin-top:2px}
+.evt-right{text-align:right}
+.evt-right .er-val{font-size:14px;font-weight:700;color:#1e293b}
+.evt-right .er-sub{font-size:10px;color:#94a3b8}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{display:flex;align-items:center;gap:5px;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none}
+.btn-blue{background:#1e40af;color:#fff}
+.btn-blue:hover{background:#1e3a8a}
+.btn-out{background:#fff;color:#374151;border:1px solid #e2e8f0}
+.btn-out:hover{background:#f8fafc}
+
+/* MODAL EDIT PASIEN */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;align-items:center;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:#fff;border-radius:16px;padding:24px;width:340px;max-width:90vw}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:16px}
+.form-row{margin-bottom:12px}
+.form-row label{display:block;font-size:12px;color:#64748b;margin-bottom:4px}
+.form-row input,.form-row select{width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+
+@media(max-width:560px){
+  .summary{grid-template-columns:1fr 1fr}
+  .dmets{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>🏥 Urine Monitor System</h1>
+    <p id="ward-info">Ruang Rawat Inap · Memuat data...</p>
+  </div>
+  <div class="live"><div class="dot"></div>Live</div>
+</div>
+
+<div class="main">
+  <div class="summary">
+    <div class="scard"><div class="label">Bed Aktif</div><div class="val" id="s-aktif">-</div><div class="sub">dari total bed</div></div>
+    <div class="scard"><div class="label">Sesi Hari Ini</div><div class="val" id="s-sesi">-</div><div class="sub">semua pasien</div></div>
+    <div class="scard"><div class="label">Perhatian</div><div class="val" id="s-warn" style="color:#854d0e">-</div><div class="sub">bed perlu dicek</div></div>
+    <div class="scard"><div class="label">Bahaya</div><div class="val" id="s-danger" style="color:#991b1b">-</div><div class="sub">bed critical</div></div>
+  </div>
+
+  <div id="overview">
+    <div class="section-title">🛏️ Semua Bed <button class="btn btn-out" style="font-size:11px;padding:4px 10px" onclick="openAddBed()">+ Tambah Bed</button></div>
+    <div class="beds" id="bed-grid"></div>
+  </div>
+
+  <div class="detail" id="detail-view">
+    <div class="detail-head">
+      <button class="back-btn" onclick="showOverview()">← Semua Bed</button>
+      <div>
+        <div class="detail-title" id="d-title"></div>
+        <div class="detail-sub" id="d-sub"></div>
+      </div>
+    </div>
+    <div class="dmets" id="d-metrics"></div>
+    <div class="chart-wrap"><canvas id="d-chart"></canvas></div>
+    <div class="evt-title">📋 Riwayat Buang Air</div>
+    <div class="evt-list" id="d-events"></div>
+    <div class="actions">
+      <button class="btn btn-blue" onclick="downloadPDF()">📄 Download PDF</button>
+      <button class="btn btn-out" onclick="downloadCSV()">📊 Export CSV</button>
+      <button class="btn btn-out" onclick="openEditBed()">✏️ Edit Pasien</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Pasien -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+  <div class="modal">
+    <h3 id="modal-title">Data Pasien</h3>
+    <div class="form-row"><label>Bed ID</label><input id="f-bedid" readonly style="background:#f8fafc"></div>
+    <div class="form-row"><label>Nama Pasien</label><input id="f-name" placeholder="Nama lengkap"></div>
+    <div class="form-row"><label>Usia</label><input id="f-age" type="number" placeholder="Usia"></div>
+    <div class="form-row"><label>Jenis Kelamin</label>
+      <select id="f-gender"><option value="">Pilih</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select>
+    </div>
+    <div class="form-row"><label>Diagnosis</label><input id="f-dx" placeholder="Diagnosis"></div>
+    <div class="modal-actions">
+      <button class="btn btn-blue" style="flex:1" onclick="saveBed()">Simpan</button>
+      <button class="btn btn-out" onclick="document.getElementById('modal-bg').classList.remove('show')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ─────────────────────────────────────────────────
+const API = '';  // kosong = sama-server; isi URL jika beda host
+let allBeds = [];
+let currentBed = null;
+let detailChart = null;
+
+// ── WEBSOCKET ───────────────────────────────────────────────
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'new_session' || msg.type === 'bed_updated') {
+      loadBeds();
+      if (currentBed && msg.session?.bed_id === currentBed.bed_id)
+        loadDetail(currentBed.bed_id);
+    }
+  };
+  ws.onclose = () => setTimeout(connectWS, 3000);
+}
+connectWS();
+
+// ── LOAD BEDS ───────────────────────────────────────────────
+async function loadBeds() {
+  try {
+    const res = await fetch(`${API}/api/beds`);
+    allBeds = await res.json();
+    renderSummary();
+    renderGrid();
+  } catch(e) { console.error(e); }
+}
+
+function renderSummary() {
+  const aktif   = allBeds.filter(b => b.patient_name).length;
+  const sesi    = allBeds.reduce((s,b) => s + b.today.total_sesi, 0);
+  const warn    = allBeds.filter(b => b.current_status === 'Perhatian').length;
+  const danger  = allBeds.filter(b => b.current_status === 'Bahaya').length;
+  document.getElementById('s-aktif').textContent = aktif;
+  document.getElementById('s-sesi').textContent  = sesi;
+  document.getElementById('s-warn').textContent  = warn;
+  document.getElementById('s-danger').textContent= danger;
+  document.getElementById('ward-info').textContent = `Ruang Rawat Inap · ${allBeds.length} bed terdaftar`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('bed-grid');
+  grid.innerHTML = allBeds.map(bed => {
+    const hasPatient = !!bed.patient_name;
+    const sc = bed.current_status === 'Normal' ? 'n' :
+               bed.current_status === 'Perhatian' ? 'w' :
+               bed.current_status === 'Bahaya' ? 'd' : 'idle';
+    const label = bed.current_status === 'idle' ? 'Kosong' : bed.current_status;
+    const dangerClass = bed.current_status === 'Bahaya' ? 'danger' : '';
+    const lastS = bed.last_session;
+
+    if (!hasPatient) return `
+      <div class="bed ${dangerClass}">
+        <div class="bed-head"><span class="bed-id">${bed.bed_id}</span><span class="badge idle">Kosong</span></div>
+        <div class="empty-bed">Belum ada pasien</div>
+        <button class="see-btn" onclick="openAddBedFor('${bed.bed_id}')">+ Assign Pasien</button>
+      </div>`;
+
+    return `
+      <div class="bed ${dangerClass}" onclick="showDetail('${bed.bed_id}')">
+        <div class="bed-head"><span class="bed-id">🛏 ${bed.bed_id}</span><span class="badge ${sc}">${label}</span></div>
+        <div class="patient"><b>${bed.patient_name}</b><br>${bed.patient_age}th · ${bed.patient_gender} · ${bed.diagnosis}</div>
+        <div class="mets">
+          <div class="met"><div class="ml">Berat terakhir</div><div class="mv">${lastS ? lastS.berat_gram+'g' : '-'}</div></div>
+          <div class="met"><div class="ml">NTU</div><div class="mv">${lastS ? lastS.ntu : '-'}</div></div>
+        </div>
+        ${lastS ? `<div class="swatch-row"><div class="sw" style="background:${lastS.warna_hex}"></div><span>${lastS.warna_label}</span></div>` : ''}
+        <div class="bed-time">Sesi hari ini: ${bed.today.total_sesi}x · Total: ${bed.today.total_berat}g</div>
+        <button class="see-btn">Lihat detail & histori →</button>
+      </div>`;
+  }).join('');
+}
+
+// ── DETAIL ──────────────────────────────────────────────────
+async function showDetail(bedId) {
+  currentBed = allBeds.find(b => b.bed_id === bedId);
+  document.getElementById('overview').style.display = 'none';
+  document.getElementById('detail-view').classList.add('show');
+  await loadDetail(bedId);
+}
+
+async function loadDetail(bedId) {
+  const res = await fetch(`${API}/api/bed/${bedId}/sessions?limit=50`);
+  const { bed, sessions } = await res.json();
+  currentBed = { ...currentBed, ...bed, sessions };
+
+  document.getElementById('d-title').textContent = `${bed.bed_id} — ${bed.patient_name}`;
+  document.getElementById('d-sub').textContent   = `${bed.patient_age}th · ${bed.patient_gender} · ${bed.diagnosis}`;
+
+  const totalBerat = sessions.reduce((s,x) => s + x.berat_gram, 0);
+  const avgNtu     = sessions.length ? Math.round(sessions.reduce((s,x) => s + x.ntu, 0) / sessions.length) : 0;
+  const warnColor  = avgNtu > 25 ? '#854d0e' : '#1e293b';
+
+  document.getElementById('d-metrics').innerHTML = `
+    <div class="dm"><div class="dl">Total Sesi</div><div class="dv">${sessions.length}</div><div class="du">kali buang air</div></div>
+    <div class="dm"><div class="dl">Total Volume</div><div class="dv">${Math.round(totalBerat)}</div><div class="du">gram hari ini</div></div>
+    <div class="dm"><div class="dl">Rata-rata NTU</div><div class="dv" style="color:${warnColor}">${avgNtu}</div><div class="du">${sessions[0]?.warna_label || '-'}</div></div>
+  `;
+
+  // Chart
+  if (detailChart) { detailChart.destroy(); detailChart = null; }
+  const rev = [...sessions].reverse();
+  detailChart = new Chart(document.getElementById('d-chart'), {
+    type:'bar',
+    data:{
+      labels: rev.map(s => new Date(s.recorded_at).toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'})),
+      datasets:[
+        { label:'Berat (g)', data: rev.map(s=>s.berat_gram), backgroundColor:'rgba(30,64,175,.6)', borderRadius:4, yAxisID:'y' },
+        { label:'NTU',       data: rev.map(s=>s.ntu),        backgroundColor:'rgba(161,98,7,.6)',   borderRadius:4, yAxisID:'y2' }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:10}},grid:{display:false}},
+        y:{position:'left',ticks:{font:{size:10}}},
+        y2:{position:'right',ticks:{font:{size:10}},grid:{display:false}}
+      }
+    }
+  });
+
+  // Events
+  document.getElementById('d-events').innerHTML = sessions.map((s,i) => {
+    const sc = s.status==='Normal'?'n':s.status==='Perhatian'?'w':'d';
+    const time = new Date(s.recorded_at).toLocaleString('id',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="evt">
+      <span class="evt-n">#${sessions.length-i}</span>
+      <div class="evt-info">
+        <div class="ei-main">
+          ${time} <span class="badge ${sc}" style="font-size:10px">${s.status}</span>
+        </div>
+        <div class="ei-sub">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s.warna_hex};border:1px solid #e2e8f0;vertical-align:-1px;margin-right:4px"></span>
+          ${s.warna_label} · NTU: ${s.ntu} · RGB(${s.r},${s.g},${s.b})
+        </div>
+      </div>
+      <div class="evt-right"><div class="er-val">${s.berat_gram}g</div><div class="er-sub">berat</div></div>
+    </div>`;
+  }).join('');
+}
+
+function showOverview() {
+  document.getElementById('overview').style.display = 'block';
+  document.getElementById('detail-view').classList.remove('show');
+  if (detailChart) { detailChart.destroy(); detailChart = null; }
+  currentBed = null;
+  loadBeds();
+}
+
+// ── PDF EXPORT ──────────────────────────────────────────────
+function downloadPDF() {
+  if (!currentBed || !currentBed.sessions) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const bed = currentBed;
+
+  doc.setFontSize(16);
+  doc.setTextColor(30,64,175);
+  doc.text('Laporan Monitoring Urine', 14, 18);
+
+  doc.setFontSize(11); doc.setTextColor(30,41,59);
+  doc.text(`Bed    : ${bed.bed_id}`, 14, 28);
+  doc.text(`Pasien : ${bed.patient_name} (${bed.patient_age}th · ${bed.patient_gender})`, 14, 34);
+  doc.text(`Dx     : ${bed.diagnosis}`, 14, 40);
+  doc.text(`Tanggal: ${new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'})}`, 14, 46);
+
+  doc.setDrawColor(200); doc.line(14, 50, 196, 50);
+
+  doc.autoTable({
+    startY: 55,
+    head: [['#','Waktu','Berat (g)','NTU','Warna','Status']],
+    body: bed.sessions.map((s,i) => [
+      bed.sessions.length - i,
+      new Date(s.recorded_at).toLocaleString('id-ID'),
+      s.berat_gram,
+      s.ntu,
+      s.warna_label,
+      s.status
+    ]),
+    styles: { fontSize: 9, cellPadding: 3 },
+    headStyles: { fillColor: [30,64,175], textColor: 255, fontStyle:'bold' },
+    alternateRowStyles: { fillColor: [241,245,249] },
+  });
+
+  const total = bed.sessions.reduce((s,x) => s+x.berat_gram, 0);
+  const avg   = bed.sessions.length ? Math.round(bed.sessions.reduce((s,x)=>s+x.ntu,0)/bed.sessions.length) : 0;
+  const y = doc.lastAutoTable.finalY + 8;
+  doc.setFontSize(10); doc.setTextColor(100);
+  doc.text(`Total volume: ${Math.round(total)}g  |  Rata-rata NTU: ${avg}  |  Total sesi: ${bed.sessions.length}`, 14, y);
+
+  doc.save(`laporan_${bed.bed_id}_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+// ── CSV EXPORT ──────────────────────────────────────────────
+function downloadCSV() {
+  if (!currentBed || !currentBed.sessions) return;
+  const rows = [['No','Waktu','Berat (g)','NTU','R','G','B','Warna','Status']];
+  currentBed.sessions.forEach((s,i) => {
+    rows.push([currentBed.sessions.length-i,
+      new Date(s.recorded_at).toLocaleString('id-ID'),
+      s.berat_gram, s.ntu, s.r, s.g, s.b, s.warna_label, s.status]);
+  });
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+  a.download = `data_${currentBed.bed_id}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ── MODAL EDIT ──────────────────────────────────────────────
+function openEditBed() {
+  const b = currentBed;
+  document.getElementById('modal-title').textContent = 'Edit Data Pasien';
+  document.getElementById('f-bedid').value  = b.bed_id;
+  document.getElementById('f-name').value   = b.patient_name || '';
+  document.getElementById('f-age').value    = b.patient_age || '';
+  document.getElementById('f-gender').value = b.patient_gender || '';
+  document.getElementById('f-dx').value     = b.diagnosis || '';
+  document.getElementById('modal-bg').classList.add('show');
+}
+
+function openAddBed() {
+  document.getElementById('modal-title').textContent = 'Tambah Bed & Pasien';
+  document.getElementById('f-bedid').removeAttribute('readonly');
+  document.getElementById('f-bedid').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-age').value = '';
+  document.getElementById('f-gender').value = '';
+  document.getElementById('f-dx').value = '';
+  document.getElementById('modal-bg').classList.add('show');
+}
+
+function openAddBedFor(bedId) {
+  openAddBed();
+  document.getElementById('f-bedid').value = bedId;
+  document.getElementById('f-bedid').setAttribute('readonly','');
+}
+
+async function saveBed() {
+  const bed_id = document.getElementById('f-bedid').value.trim();
+  const body = {
+    patient_name:   document.getElementById('f-name').value.trim(),
+    patient_age:    parseInt(document.getElementById('f-age').value) || 0,
+    patient_gender: document.getElementById('f-gender').value,
+    diagnosis:      document.getElementById('f-dx').value.trim(),
+  };
+  await fetch(`${API}/api/bed/${bed_id}`, {
+    method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  document.getElementById('modal-bg').classList.remove('show');
+  loadBeds();
+}
+
+function closeModal(e) {
+  if (e.target.id === 'modal-bg') document.getElementById('modal-bg').classList.remove('show');
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+loadBeds();
+setInterval(loadBeds, 30000);
+</script>
+</body>
+</html>
